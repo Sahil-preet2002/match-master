@@ -2,176 +2,278 @@ package com.sahilpreet.matchmaster
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
+import android.graphics.*
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.min
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.*
+import kotlin.random.Random
 
 class MainActivity : Activity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  window.statusBarColor=0xfff6f8fd.toInt(); window.navigationBarColor=0xfff6f8fd.toInt()
+  window.statusBarColor=Color.rgb(247,248,255)
+  window.navigationBarColor=Color.rgb(247,248,255)
   window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
   setContentView(GameView(this))
  }
 }
-private data class Puzzle(val start:String,val answer:String,val title:String,val hint:String,val tier:String)
+private data class Puzzle(val start:IntArray,val answer:IntArray,val equation:String,val title:String,val hint:String,val difficulty:String)
 private class GameView(ctx:Context):View(ctx) {
- private val levels=listOf(
-  Puzzle("1+0=7","1+6=7","Warm up","Move one match from the middle digit to make 6.","EASY"),
-  Puzzle("1+0=8","1+8=9","Think twice","Move a match from the result to the middle digit.","EASY"),
-  Puzzle("1+1=3","1+1=2","Fix the result","Move the lower-right match to the lower-left.","EASY"),
-  Puzzle("1+2=2","1+2=3","Read carefully","Change the final digit with one match.","EASY"),
-  Puzzle("1+2=4","1+3=4","Change the middle","Move one match on the second digit.","MEDIUM"),
-  Puzzle("1+2=8","7+2=9","Two places","Transfer one match from the result to the first digit.","MEDIUM"),
-  Puzzle("1+3=6","1+5=6","Spot the gap","Move one match on the middle digit.","MEDIUM"),
-  Puzzle("1+4=3","1+4=5","Look closer","Move one match on the final digit.","MEDIUM"),
-  Puzzle("1+6=1","1+0=1","A bigger twist","Change the middle digit with one match.","HARD"),
-  Puzzle("1+8=7","7+0=7","Double change","Transfer one match from the middle to the first digit.","HARD"),
-  Puzzle("2+1=8","2+7=9","Precision","Move one match from the result to the middle digit.","HARD"),
-  Puzzle("2+3=4","2+2=4","Subtle move","Change the middle digit.","HARD"),
-  Puzzle("2+3=7","2+5=7","Master move","Move one match on the second digit.","EXPERT"),
-  Puzzle("2+4=0","2+4=6","Expert eyes","Add one match to the result by moving it.","EXPERT"),
-  Puzzle("0-2=8","8-2=6","New operation","Move one match from the result to the first digit.","EXPERT"),
-  Puzzle("0-3=6","8-3=5","Final challenge","Transfer one match from the result to the first digit.","EXPERT")
- )
+ private val prefs=ctx.getSharedPreferences("match_master_progress",0)
+ private var unlocked=prefs.getInt("unlocked",1).coerceAtLeast(1)
+ private var level=prefs.getInt("level",1).coerceAtLeast(1)
+ private var screen=0 // home, play, map
+ private var modal=0 // pause, settings, win
+ private var soundOn=prefs.getBoolean("sound",true)
+ private var current=IntArray(3)
+ private var selected=-1
+ private var moves=0
+ private var won=false
+ private var hintVisible=false
+ private var started=0L
+ private var elapsed=0L
+ private var puzzle=generate(level)
+ private val tone=ToneGenerator(AudioManager.STREAM_MUSIC,42)
+ private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+ private val navy=Color.rgb(35,43,76)
+ private val muted=Color.rgb(126,135,164)
+ private val blue=Color.rgb(75,105,242)
+ private val purple=Color.rgb(126,91,230)
+ private val pink=Color.rgb(255,119,153)
+ private val yellow=Color.rgb(255,197,74)
+ private val mint=Color.rgb(74,194,159)
+ private val paper=Color.WHITE
+ private val bg=Color.rgb(247,248,255)
+ private val wood=Color.rgb(193,127,65)
+ private val red=Color.rgb(211,72,81)
+ private val grey=Color.rgb(222,226,238)
  private val masks=intArrayOf(63,6,91,79,102,109,125,7,127,111)
- private val seg=arrayOf(floatArrayOf(.18f,0f,.82f,0f),floatArrayOf(.88f,.08f,.88f,.46f),floatArrayOf(.88f,.54f,.88f,.92f),floatArrayOf(.18f,1f,.82f,1f),floatArrayOf(.12f,.54f,.12f,.92f),floatArrayOf(.12f,.08f,.12f,.46f),floatArrayOf(.18f,.5f,.82f,.5f))
- private val prefs=ctx.getSharedPreferences("mm_progress",0)
- private var unlocked=prefs.getInt("unlocked",1).coerceIn(1,levels.size)
- private var level=(prefs.getInt("level",1)-1).coerceIn(0,unlocked-1)
- private var screen=0; private var modal=0; private var soundOn=prefs.getBoolean("sound",true)
- private var current=IntArray(3); private var selected=-1; private var moves=0; private var won=false; private var hint=false
- private var started=0L; private var elapsed=0L
- private val tone=ToneGenerator(AudioManager.STREAM_MUSIC,45)
- private val paint=Paint(3)
- private val navy=0xff172342.toInt(); private val blue=0xff3569ed.toInt(); private val pale=0xffe9efff.toInt()
- private val muted=0xff7b849b.toInt(); private val wood=0xffc78a48.toInt(); private val red=0xffc54c50.toInt()
- private val white=-1; private val green=0xff20966a.toInt(); private val bg=0xfff6f8fd.toInt()
+ private val seg=arrayOf(
+  floatArrayOf(.18f,0f,.82f,0f),floatArrayOf(.88f,.08f,.88f,.46f),
+  floatArrayOf(.88f,.54f,.88f,.92f),floatArrayOf(.18f,1f,.82f,1f),
+  floatArrayOf(.12f,.54f,.12f,.92f),floatArrayOf(.12f,.08f,.12f,.46f),
+  floatArrayOf(.18f,.5f,.82f,.5f))
  private val hit=mutableMapOf<String,RectF>()
- private var digitW=0f; private var digitH=0f; private var digitY=0f; private var xs=FloatArray(3)
- private var home=RectF();private var pause=RectF();private var sound=RectF();private var hintRect=RectF();private var reset=RectF();private var next=RectF()
- private var play=RectF();private var levelSelect=RectF();private var settings=RectF()
- init { load() }
- override fun onDraw(c:Canvas) {
-  c.drawColor(bg);hit.clear()
-  when(screen){0->drawHome(c);1->drawGame(c);2->drawLevels(c)}
-  if(modal!=0)drawModal(c)
+ private var density=1f
+ private var W=0f;private var H=0f
+ private var digitW=0f;private var digitH=0f;private var digitY=0f;private var digitXs=FloatArray(3)
+ private var homeRect=RectF();private var pauseRect=RectF();private var soundRect=RectF()
+ private var hintRect=RectF();private var resetRect=RectF();private var nextRect=RectF()
+ private var playRect=RectF();private var mapRect=RectF();private var settingsRect=RectF()
+ init { current=puzzle.start.copyOf(); started=SystemClock.elapsedRealtime() }
+ private fun generate(n:Int):Puzzle {
+  val all=mutableListOf<Pair<IntArray,String>>()
+  for(a in 0..9) for(b in 0..9) {
+   val c=a+b
+   if(c<=9) all.add(Pair(intArrayOf(a,b,c),"+"))
+   val d=a-b
+   if(d in 0..9) all.add(Pair(intArrayOf(a,b,d),"-"))
+  }
+  val r=Random(n*7919+104729)
+  repeat(500) {
+   val item=all[r.nextInt(all.size)]
+   val solved=item.first
+   val sm=solved.map{masks[it]}.toIntArray()
+   val donors=(0..2).shuffled(r);val receivers=(0..2).shuffled(r)
+   for(from in donors) for(to in receivers) if(from!=to) {
+    val fs=(0..6).filter{sm[from] and (1 shl it)!=0}.shuffled(r)
+    val ts=(0..6).filter{sm[to] and (1 shl it)==0}.shuffled(r)
+    for(f in fs) for(t in ts) {
+     val initial=sm.copyOf()
+     initial[from]=initial[from] and (1 shl f).inv()
+     initial[to]=initial[to] or (1 shl t)
+     val a=masks.indexOf(initial[0]);val b=masks.indexOf(initial[1]);val c=masks.indexOf(initial[2])
+     if(a>=0&&b>=0&&c>=0) {
+      val lhs=if(item.second=="+")a+b else a-b
+      if(lhs!=c) {
+       val eq="$a ${item.second} $b = $c"
+       val difficulty=when {n<6->"STARTER";n<16->"TRICKY";n<36->"TOUGH";n<76->"EXPERT";else->"MASTER"}
+       val title=when(n%5){0->"One clever move";1->"Think outside the box";2->"Matchstick mystery";3->"The brain teaser";else->"Make it add up"}
+       val hint="Move one matchstick to make $eq true."
+       return Puzzle(initial,sm,eq,title,hint,difficulty)
+      }
+     }
+    }
+   }
+  }
+  // Guaranteed valid fallback: 1 + 1 = 3 -> 1 + 1 = 2
+  return Puzzle(intArrayOf(masks[1],masks[1],masks[3]),intArrayOf(masks[1],masks[1],masks[2]),"1 + 1 = 3","One clever move","Move one match on the result.","STARTER")
  }
- private fun brand(c:Canvas) { txt(c,"MATCH MASTER",24f,52f,19f,navy,true);txt(c,"MATCHSTICK PUZZLE QUEST",25f,70f,9f,muted,true) }
+ private fun load(n:Int=level) {
+  level=n.coerceAtLeast(1);puzzle=generate(level);current=puzzle.start.copyOf()
+  selected=-1;moves=0;won=false;hintVisible=false;elapsed=0;started=SystemClock.elapsedRealtime()
+  prefs.edit().putInt("level",level).apply();invalidate()
+ }
+ override fun onDraw(canvas:Canvas) {
+  super.onDraw(canvas);density=resources.displayMetrics.density
+  canvas.save();canvas.scale(density,density);W=width/density;H=height/density
+  if(screen==1&&modal==0&&!won){elapsed=SystemClock.elapsedRealtime()-started;postInvalidateDelayed(1000)}
+  hit.clear();canvas.drawColor(bg)
+  when(screen){0->drawHome(canvas);1->drawGame(canvas);2->drawMap(canvas)}
+  if(modal!=0)drawModal(canvas)
+  canvas.restore()
+ }
+ private fun text(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.LEFT) {
+  p.color=color;p.textSize=size;p.typeface=if(bold)Typeface.create("sans-serif-rounded",Typeface.BOLD) else Typeface.create("sans-serif",Typeface.NORMAL);p.textAlign=align;p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
+ }
+ private fun center(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false)=text(c,s,x,y,size,color,bold,Paint.Align.CENTER)
+ private fun round(c:Canvas,r:RectF,color:Int,rad:Float,shadow:Boolean=false) {
+  p.style=Paint.Style.FILL;p.color=color
+  if(shadow){p.setShadowLayer(12f,0f,5f,0x180e214e);c.drawRoundRect(r,rad,rad,p);p.clearShadowLayer()}else c.drawRoundRect(r,rad,rad,p)
+ }
+ private fun gradient(c:Canvas,r:RectF,a:Int,b:Int,rad:Float) {
+  p.shader=LinearGradient(r.left,r.top,r.right,r.bottom,a,b,Shader.TileMode.CLAMP);c.drawRoundRect(r,rad,rad,p);p.shader=null
+ }
+ private fun pill(c:Canvas,r:RectF,s:String,color:Int,tc:Int) {round(c,r,color,r.height()/2);center(c,s,r.centerX(),r.centerY()+4,11f,tc,true)}
+ private fun button(c:Canvas,r:RectF,s:String,color:Int,tc:Int=Color.WHITE) {
+  round(c,r,color,15f,true);center(c,s,r.centerX(),r.centerY()+4.5f,12f,tc,true)
+ }
+ private fun iconButton(c:Canvas,r:RectF,name:String,color:Int=paper) {
+  round(c,r,color,14f,true);val x=r.centerX();val y=r.centerY()
+  p.color=navy;p.strokeWidth=2.2f;p.strokeCap=Paint.Cap.ROUND;p.style=Paint.Style.STROKE
+  when(name) {
+   "home"->{val path=Path().apply{moveTo(x-9,y);lineTo(x,y-8);lineTo(x+9,y);lineTo(x+6,y);lineTo(x+6,y+9);lineTo(x+1,y+9);lineTo(x+1,y+3);lineTo(x-3,y+3);lineTo(x-3,y+9);lineTo(x-6,y+9);lineTo(x-6,y);close()};p.style=Paint.Style.FILL;c.drawPath(path,p)}
+   "pause"->{c.drawRoundRect(x-6,y-8,x-2,y+8,2f,2f,p);c.drawRoundRect(x+2,y-8,x+6,y+8,2f,2f,p)}
+   "back"->{c.drawLine(x+7,y,x-7,y,p);c.drawLine(x-7,y,x,y-7,p);c.drawLine(x-7,y,x,y+7,p)}
+   "gear"->{c.drawCircle(x,y,7f,p);c.drawCircle(x,y,2.5f,p);for(i in 0..7){val a=i*PI/4;c.drawLine(x+8*cos(a).toFloat(),y+8*sin(a).toFloat(),x+11*cos(a).toFloat(),y+11*sin(a).toFloat(),p)}}
+   "sound"->{c.drawRect(x-9,y-4,x-5,y+4,p);c.drawLine(x-5,y-4,x+1,y-9,p);c.drawLine(x+1,y-9,x+1,y+9,p);c.drawArc(x-4,y-10,x+13,y+10,-55f,110f,false,p)}
+   "mute"->{c.drawRect(x-9,y-4,x-5,y+4,p);c.drawLine(x-5,y-4,x+1,y-9,p);c.drawLine(x+1,y-9,x+1,y+9,p);c.drawLine(x+5,y-5,x+12,y+5,p);c.drawLine(x+12,y-5,x+5,y+5,p)}
+   "bulb"->{c.drawOval(x-7,y-10,x+7,y+5,p);c.drawLine(x-4,y+7,x+4,y+7,p);c.drawLine(x-3,y+10,x+3,y+10,p)}
+   "restart"->{c.drawArc(x-9,y-9,x+9,y+9,-60f,290f,false,p);c.drawLine(x+7,y-9,x+10,y-1,p)}
+  }
+  p.style=Paint.Style.FILL
+ }
+ private fun brand(c:Canvas) {
+  text(c,"MATCH",22f,34f,17f,navy,true);text(c,"MASTER",75f,34f,17f,blue,true)
+  text(c,"MATCHSTICK BRAIN QUEST",23f,48f,7f,muted,true)
+ }
  private fun drawHome(c:Canvas) {
-  val w=width.toFloat();val h=height.toFloat();brand(c)
-  settings=RectF(w-80f,25f,w-24f,81f);icon(c,settings,"settings")
-  pill(c,RectF(w-190f,92f,w-24f,128f),"★  "+unlocked+"/"+levels.size,pale,blue)
-  val r=RectF(22f,h*.22f,w-22f,h*.58f);round(c,r,0xffeaf0ff.toInt(),28f)
-  for(i in 0..5){val x=w/2f+(i-2.5f)*28f;paint.color=wood;paint.strokeWidth=8f;paint.strokeCap=Paint.Cap.ROUND;c.drawLine(x,r.top+40,x+if(i%2==0)10f else -10f,r.top+90,paint);paint.color=red;c.drawCircle(x,r.top+40,4f,paint)}
-  center(c,"THINK. MOVE. SOLVE.",w/2f,r.top+155,23f,navy,true)
-  center(c,"A new matchstick challenge every level",w/2f,r.top+184,12f,muted,false)
-  play=RectF(30f,r.bottom+24f,w-30f,r.bottom+84f);btn(c,play,"PLAY",blue)
-  levelSelect=RectF(30f,play.bottom+14f,w-30f,play.bottom+68f);btn(c,levelSelect,"LEVEL SELECT",white,blue)
-  center(c,"16 HAND-CRAFTED PUZZLES  •  OFFLINE",w/2f,h-38f,10f,muted,true)
+  brand(c);val coin=RectF(W-102f,16f,W-22f,46f);pill(c,coin,"✦  "+(unlocked*12),Color.rgb(255,242,210),Color.rgb(160,105,20))
+  settingsRect=RectF(W-51f,57f,W-15f,93f);iconButton(c,settingsRect,"gear")
+  // bright illustrated hero panel
+  val hero=RectF(16f,H*.14f,W-16f,H*.48f);gradient(c,hero,Color.rgb(98,122,255),Color.rgb(157,104,230),25f)
+  center(c,"READY FOR A BRAIN BOOST?",W/2,hero.top+35,10f,Color.WHITE,true)
+  drawHeroMatches(c,W/2,hero.top+102)
+  center(c,"MATCH • THINK • WIN",W/2,hero.bottom-47,20f,Color.WHITE,true)
+  center(c,"Fresh challenges. No finish line.",W/2,hero.bottom-26,11f,0xffeeeaff.toInt())
+  val resume=RectF(28f,hero.bottom+18f,W-28f,hero.bottom+66f);button(c,resume,"CONTINUE  ›",mint);playRect=resume
+  val map=RectF(28f,resume.bottom+11f,W-28f,resume.bottom+55f);button(c,map,"LEVEL MAP",Color.WHITE,blue);mapRect=map
+  val statsY=map.bottom+23f
+  val stats=RectF(25f,statsY,W-25f,statsY+62f);round(c,stats,Color.WHITE,18f)
+  center(c,"LEVEL",W*.25f,statsY+23,9f,muted,true);center(c,unlocked.toString(),W*.25f,statsY+46,18f,navy,true)
+  center(c,"BEST STREAK",W*.75f,statsY+23,9f,muted,true);center(c,"★  "+maxOf(0,unlocked-1),W*.75f,statsY+46,18f,navy,true)
+  center(c,"OFFLINE PLAY  •  UNLIMITED LEVELS",W/2,H-24,9f,muted,true)
+ }
+ private fun drawHeroMatches(c:Canvas,cx:Float,cy:Float) {
+  val coords=listOf(-50f to -8f,-24f to -27f,3f to -7f,29f to -28f,52f to -8f)
+  coords.forEachIndexed{i,pt->p.color=0x553a2d72;c.drawRoundRect(cx+pt.first-2,cy+pt.second+3,cx+pt.first+22,cy+pt.second+9,4f,4f,p);p.color=if(i%2==0)yellow else Color.rgb(255,226,190);c.drawRoundRect(cx+pt.first,cy+pt.second,cx+pt.first+24,cy+pt.second+5,3f,3f,p);p.color=red;c.drawCircle(cx+pt.first+2,cy+pt.second+2,3f,p)}
  }
  private fun drawGame(c:Canvas) {
-  val w=width.toFloat();val h=height.toFloat();brand(c)
-  home=RectF(20f,94f,72f,146f);icon(c,home,"home")
-  pause=RectF(w-72f,94f,w-20f,146f);icon(c,pause,"pause")
-  center(c,"LEVEL "+(level+1),w/2f,115f,15f,navy,true);center(c,levels[level].tier,w/2f,135f,9f,blue,true)
-  val bar=RectF(24f,160f,w-24f,167f);round(c,bar,0xffe2e7f1.toInt(),5f);round(c,RectF(bar.left,bar.top,bar.left+bar.width()*(level+1f)/levels.size,bar.bottom),blue,5f)
-  val top=h*.24f;val board=RectF(18f,top,w-18f,top+h*.35f);round(c,board,white,27f)
-  center(c,levels[level].title,w/2f,top+39f,20f,navy,true)
-  digitW=min(w*.19f,86f);digitH=digitW*1.52f;digitY=top+88f
-  xs=floatArrayOf(w*.17f-digitW/2,w*.50f-digitW/2,w*.83f-digitW/2)
-  for(i in 0..2)drawDigit(c,xs[i],digitY,digitW,digitH,current[i],i)
-  center(c,if(levels[level].start[1]=='+')"+" else "−",w*.335f,digitY+digitH*.56f,32f,blue,true)
-  center(c,"=",w*.665f,digitY+digitH*.56f,30f,blue,true)
-  center(c,"MOVE ONE MATCH TO MAKE IT TRUE",w/2f,board.bottom-15f,10f,muted,true)
-  val iy=board.bottom+16f;val info=RectF(20f,iy,w-20f,iy+80f);round(c,info,white,18f)
-  txt(c,"MOVES",38f,iy+27f,10f,muted,true);txt(c,moves.toString(),38f,iy+59f,24f,navy,true)
-  txt(c,"TIME",w*.38f,iy+27f,10f,muted,true);txt(c,time(elapsed),w*.38f,iy+59f,22f,navy,true)
-  sound=RectF(w-80f,iy+12f,w-30f,iy+64f);icon(c,sound,if(soundOn)"sound" else "mute")
-  val by=min(h-120f,info.bottom+20f)
-  hintRect=RectF(22f,by,w*.48f-7f,by+52f);reset=RectF(w*.52f+7f,by,w-22f,by+52f)
-  btn(c,hintRect,"HINT",pale,blue);btn(c,reset,"RESTART",white,navy)
-  if(hint)center(c,levels[level].hint,w/2f,by+73f,10f,blue,false)
-  if(won){next=RectF(22f,by+66f,w-22f,by+120f);btn(c,next,"NEXT LEVEL  →",green)}else next.setEmpty()
- }
- private fun drawLevels(c:Canvas) {
-  val w=width.toFloat();val h=height.toFloat();brand(c)
-  home=RectF(20f,94f,72f,146f);icon(c,home,"back");center(c,"CHOOSE A LEVEL",w/2f,126f,18f,navy,true)
-  val gap=10f;val cell=(w-48f-gap*3)/4f
-  for(i in levels.indices){val x=24f+(i%4)*(cell+gap);val y=178f+(i/4)*(cell+gap);val r=RectF(x,y,x+cell,y+cell)
-   val open=i<unlocked;round(c,r,if(i==level)blue else white,17f);center(c,if(open)(i+1).toString() else "LOCK",r.centerX(),r.centerY()+4,if(open)21f else 9f,if(i==level)white else muted,true);hit["lv"+i]=r}
-  center(c,"Solve a level to unlock the next",w/2f,h-38f,11f,muted,false)
+  brand(c)
+  homeRect=RectF(17f,59f,53f,95f);iconButton(c,homeRect,"home")
+  pauseRect=RectF(W-53f,59f,W-17f,95f);iconButton(c,pauseRect,"pause")
+  val coin=RectF(W/2-42,62f,W/2+42,91f);pill(c,coin,"✦  "+(unlocked*12),Color.rgb(255,242,210),Color.rgb(160,105,20))
+  val progress=RectF(18f,108f,W-18f,114f);round(c,progress,grey,4f)
+  round(c,RectF(progress.left,progress.top,progress.left+progress.width()*.72f,progress.bottom),mint,4f)
+  center(c,"LEVEL $level",W/2,145f,17f,navy,true)
+  val tag=RectF(W/2-39,154f,W/2+39,174f);pill(c,tag,puzzle.difficulty,Color.rgb(235,232,255),purple)
+  val boardTop=max(188f,H*.235f);val boardH=min(300f,H*.39f)
+  val board=RectF(14f,boardTop,W-14f,boardTop+boardH);round(c,board,Color.WHITE,25f,true)
+  center(c,puzzle.title, W/2,board.top+34f,18f,navy,true)
+  center(c,"MOVE 1 MATCHSTICK TO FIX THE EQUATION",W/2,board.top+54f,8f,muted,true)
+  digitW=min(W*.19f,76f);digitH=digitW*1.5f;digitY=board.top+91f
+  digitXs=floatArrayOf(W*.17f-digitW/2,W*.50f-digitW/2,W*.83f-digitW/2)
+  for(i in 0..2)drawDigit(c,digitXs[i],digitY,digitW,digitH,current[i],i)
+  center(c,if(puzzle.equation.contains("+"))"+" else "−",W*.335f,digitY+digitH*.58f,27f,blue,true)
+  center(c,"=",W*.665f,digitY+digitH*.58f,27f,blue,true)
+  center(c,"TAP A MATCH, THEN TAP AN EMPTY SLOT",W/2,board.bottom-17f,9f,muted,true)
+  val statsY=board.bottom+12f;val stat=RectF(17f,statsY,W-17f,statsY+61f);round(c,stat,Color.WHITE,16f)
+  text(c,"MOVES",31f,statsY+21f,8f,muted,true);text(c,moves.toString(),31f,statsY+45f,18f,navy,true)
+  center(c,"TIME",W/2,statsY+21f,8f,muted,true);center(c,formatTime(elapsed),W/2,statsY+45f,17f,navy,true)
+  soundRect=RectF(W-57f,statsY+10f,W-23f,statsY+46f);iconButton(c,soundRect,if(soundOn)"sound" else "mute")
+  val actionY=stat.bottom+12f
+  hintRect=RectF(19f,actionY, W/2-5f,actionY+42f);resetRect=RectF(W/2+5f,actionY,W-19f,actionY+42f)
+  button(c,hintRect,"✦  HINT",Color.rgb(255,241,207),Color.rgb(157,105,28))
+  button(c,resetRect,"↻  RESTART",Color.WHITE,navy)
+  if(hintVisible)center(c,puzzle.hint,W/2,actionY+60f,9f,purple)
+  if(won){nextRect=RectF(24f,actionY+52f,W-24f,actionY+99f);button(c,nextRect,"NEXT LEVEL  ›",mint)}
  }
  private fun drawDigit(c:Canvas,x:Float,y:Float,dw:Float,dh:Float,mask:Int,d:Int) {
-  for(s in 0..6){val a=seg[s];val active=mask and (1 shl s)!=0;paint.color=if(active){if(selected==d*7+s)blue else wood}else 0xffe6eaf2.toInt();paint.strokeWidth=if(active)dw*.075f else dw*.045f;paint.strokeCap=Paint.Cap.ROUND
-   val x1=x+a[0]*dw;val y1=y+a[1]*dh;val x2=x+a[2]*dw;val y2=y+a[3]*dh;c.drawLine(x1,y1,x2,y2,paint)
-   if(active){paint.color=red;c.drawCircle(x1,y1,dw*.034f,paint);c.drawCircle(x2,y2,dw*.034f,paint)}
+  for(s in 0..6) {
+   val a=seg[s];val active=mask and (1 shl s)!=0
+   val x1=x+a[0]*dw;val y1=y+a[1]*dh;val x2=x+a[2]*dw;val y2=y+a[3]*dh
+   p.color=if(active){if(selected==d*7+s)blue else wood}else 0xffedf0f6.toInt()
+   p.strokeWidth=if(active)dw*.085f else dw*.052f;p.strokeCap=Paint.Cap.ROUND
+   c.drawLine(x1,y1,x2,y2,p)
+   if(active){p.color=red;c.drawCircle(x1,y1,dw*.035f,p);c.drawCircle(x2,y2,dw*.035f,p)}
   }
  }
+ private fun drawMap(c:Canvas) {
+  brand(c);homeRect=RectF(17f,59f,53f,95f);iconButton(c,homeRect,"back")
+  center(c,"YOUR JOURNEY",W/2,83f,16f,navy,true)
+  center(c,"Keep going — the road never ends!",W/2,104f,9f,muted)
+  val start=130f;val gap=76f;val node=23f
+  val scroll=(level-1).coerceAtLeast(0)/20*gap*20f
+  val maxRows= min(30,maxOf(20,unlocked+5))
+  for(i in 1..maxRows) {
+   val row=i-1;val x=W/2+sin(row*1.15)*min(105f,W*.29f);val y=start+row*gap-scroll
+   if(y<120f||y>H-55f)continue
+   val color=when{ i<unlocked->mint;i==unlocked->blue;else->0xffdfe3ee.toInt()}
+   if(i<maxRows){val nx=W/2+sin((row+1)*1.15)*min(105f,W*.29f);val ny=y+gap; p.color=0xffd6dcec.toInt();p.strokeWidth=5f;p.pathEffect=DashPathEffect(floatArrayOf(5f,7f),0f);c.drawLine(x,y,nx,ny,p);p.pathEffect=null}
+   p.color=color;c.drawCircle(x,y,node+4,p);p.color=Color.WHITE;c.drawCircle(x,y,node,p)
+   p.color=color;c.drawCircle(x,y,node-5,p)
+   center(c,if(i<unlocked)"★" else if(i==unlocked)i.toString() else "•",x,y+5,if(i<unlocked)15f else 12f,Color.WHITE,true)
+   hit["level$i"]=RectF(x-node-8,y-node-8,x+node+8,y+node+8)
+  }
+  val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"UNLOCKED: $unlocked   •   INFINITE LEVELS",W/2,H-29f,9f,blue,true)
+ }
  private fun drawModal(c:Canvas) {
-  val w=width.toFloat();val h=height.toFloat();paint.color=0x990e1830.toInt();c.drawRect(0f,0f,w,h,paint)
-  val r=RectF(28f,h*.31f,w-28f,h*.69f);round(c,r,white,26f)
-  center(c,when(modal){1->"GAME PAUSED";2->"SETTINGS";else->"LEVEL CLEARED"},w/2,r.top+46,21f,navy,true)
-  val labels=when(modal){1->listOf("RESUME","RESTART","HOME");2->listOf(if(soundOn)"SOUND  ON" else "SOUND  OFF","DONE");else->listOf("NEXT LEVEL","HOME")}
-  labels.forEachIndexed{ i,s->val b=RectF(r.left+22,r.top+70+i*58,r.right-22,r.top+118+i*58);btn(c,b,s,if(i==0)blue else pale,if(i==0)white else blue);hit["m"+i]=b}
-  if(modal==3)center(c,"Brilliant! Challenge completed.",w/2,r.top+65,11f,muted,false)
+  p.color=0x990f1735.toInt();c.drawRect(0f,0f,W,H,p)
+  val h=if(modal==2)245f else 275f;val r=RectF(25f,H/2-h/2,W-25f,H/2+h/2);round(c,r,Color.WHITE,25f,true)
+  center(c,when(modal){1->"PAUSED";2->"SETTINGS";else->"LEVEL COMPLETE!"},W/2,r.top+43f,20f,navy,true)
+  if(modal==3){center(c,"★  ★  ★",W/2,r.top+80f,25f,yellow,true);center(c,"Great move! Level $level solved.",W/2,r.top+105f,11f,muted)}
+  val labels=when(modal){1->listOf("RESUME","RESTART","LEVEL MAP");2->listOf(if(soundOn)"SOUND  ON" else "SOUND  OFF","DONE");else->listOf("NEXT LEVEL","LEVEL MAP")}
+  labels.forEachIndexed{i,s->val b=RectF(r.left+22,r.top+(if(modal==3)125f else 65f)+i*48,r.right-22,r.top+(if(modal==3)166f else 106f)+i*48);button(c,b,s,if(i==0)blue else 0xffeef1fb.toInt(),if(i==0)Color.WHITE:blue);hit["modal$i"]=b}
  }
- private fun load() {
-  val q=levels[level].start;current=intArrayOf(masks[q[0].digitToInt()],masks[q[2].digitToInt()],masks[q[4].digitToInt()])
-  selected=-1;moves=0;won=false;hint=false;elapsed=0;started=SystemClock.elapsedRealtime();prefs.edit().putInt("level",level+1).apply();invalidate()
- }
- private fun move(from:Int,to:Int) {
+ private fun formatTime(ms:Long):String {val s=(ms/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
+ private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
+ private fun finishMove(from:Int,to:Int) {
   val a=from/7;val b=from%7;val d=to/7;val s=to%7
   current[a]=current[a] and (1 shl b).inv();current[d]=current[d] or (1 shl s);selected=-1;moves++
-  val q=levels[level].answer;val answer=intArrayOf(masks[q[0].digitToInt()],masks[q[2].digitToInt()],masks[q[4].digitToInt()])
-  if(current.contentEquals(answer)&&moves==1){won=true;elapsed=SystemClock.elapsedRealtime()-started;unlocked=maxOf(unlocked,(level+2).coerceAtMost(levels.size));prefs.edit().putInt("unlocked",unlocked).apply();beep(true);modal=3}else beep(false)
- }
- private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
- private fun time(ms:Long):String {val s=(ms/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
- private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,b:Boolean){paint.color=color;paint.textSize=size;paint.typeface=if(b)android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT;paint.textAlign=Paint.Align.LEFT;c.drawText(s,x,y,paint)}
- private fun center(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,b:Boolean){paint.color=color;paint.textSize=size;paint.typeface=if(b)android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT;paint.textAlign=Paint.Align.CENTER;c.drawText(s,x,y,paint)}
- private fun round(c:Canvas,r:RectF,color:Int,rad:Float){paint.color=color;paint.style=Paint.Style.FILL;c.drawRoundRect(r,rad,rad,paint)}
- private fun btn(c:Canvas,r:RectF,s:String,color:Int,tc:Int=white){round(c,r,color,16f);center(c,s,r.centerX(),r.centerY()+5,14f,tc,true)}
- private fun pill(c:Canvas,r:RectF,s:String,color:Int,tc:Int){round(c,r,color,18f);center(c,s,r.centerX(),r.centerY()+4,12f,tc,true)}
- private fun icon(c:Canvas,r:RectF,type:String){round(c,r,white,16f);val x=r.centerX();val y=r.centerY();paint.color=navy;paint.style=Paint.Style.STROKE;paint.strokeWidth=3f;paint.strokeCap=Paint.Cap.ROUND
-  when(type){
-   "pause"->{c.drawLine(x-6,y-9,x-6,y+9,paint);c.drawLine(x+6,y-9,x+6,y+9,paint)}
-   "home"->{val path=Path().apply{moveTo(x-13,y);lineTo(x,y-12);lineTo(x+13,y);lineTo(x+9,y);lineTo(x+9,y+12);lineTo(x+2,y+12);lineTo(x+2,y+4);lineTo(x-4,y+4);lineTo(x-4,y+12);lineTo(x-9,y+12);lineTo(x-9,y);close()};paint.style=Paint.Style.FILL;c.drawPath(path,paint)}
-   "back"->{c.drawLine(x+10,y,x-9,y,paint);c.drawLine(x-9,y,x+1,y-10,paint);c.drawLine(x-9,y,x+1,y+10,paint)}
-   "settings"->{c.drawCircle(x,y,9f,paint);c.drawCircle(x,y,3f,paint);for(i in 0..7){val a=i*Math.PI/4;c.drawLine(x+11*cos(a).toFloat(),y+11*sin(a).toFloat(),x+16*cos(a).toFloat(),y+16*sin(a).toFloat(),paint)}}
-   "sound","mute"->{c.drawRect(x-12,y-5,x-6,y+5,paint);c.drawLine(x-6,y-5,x+2,y-12,paint);c.drawLine(x+2,y-12,x+2,y+12,paint);if(type=="sound")c.drawArc(x-5,y-12,x+16,y+12,-60f,120f,false,paint)else{c.drawLine(x+8,y-7,x+16,y+7,paint);c.drawLine(x+16,y-7,x+8,y+7,paint)}}
-  };paint.style=Paint.Style.FILL
+  if(current.contentEquals(puzzle.answer)&&moves==1) {
+   won=true;elapsed=SystemClock.elapsedRealtime()-started;unlocked=maxOf(unlocked,level+1)
+   prefs.edit().putInt("unlocked",unlocked).apply();beep(true);modal=3
+  } else beep(false)
  }
  override fun onTouchEvent(e:MotionEvent):Boolean {
   if(e.action!=MotionEvent.ACTION_UP)return true
-  val x=e.x;val y=e.y
-  if(modal!=0){when(modal){
-   1->when{hit["m0"]?.contains(x,y)==true->modal=0;hit["m1"]?.contains(x,y)==true->{modal=0;load()};hit["m2"]?.contains(x,y)==true->{modal=0;screen=0}}
-   2->when{hit["m0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["m1"]?.contains(x,y)==true->modal=0}
-   3->when{hit["m0"]?.contains(x,y)==true->{modal=0;level=if(level==levels.lastIndex)0 else level+1;load()};hit["m1"]?.contains(x,y)==true->{modal=0;screen=0}}
-  };invalidate();return true}
-  when(screen){
-   0->when{play.contains(x,y)->{screen=1;load()};levelSelect.contains(x,y)->screen=2;settings.contains(x,y)->modal=2}
-   1->when{home.contains(x,y)->screen=0;pause.contains(x,y)->modal=1;sound.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->hint=true;reset.contains(x,y)->load();won&&next.contains(x,y)->{level=(level+1)%levels.size;modal=0;load()};!won->boardTap(x,y)}
-   2->{if(home.contains(x,y))screen=0 else hit.forEach{(k,r)->if(k.startsWith("lv")&&r.contains(x,y)){val n=k.drop(2).toInt();if(n<unlocked){level=n;screen=1;load()}}}}
+  val x=e.x/density;val y=e.y/density
+  if(modal!=0) {
+   when(modal) {
+    1->when{hit["modal0"]?.contains(x,y)==true->modal=0;hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
+    2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->modal=0}
+    3->when{hit["modal0"]?.contains(x,y)==true->{modal=0;screen=1;load(level+1)};hit["modal1"]?.contains(x,y)==true->{modal=0;screen=2}}
+   }
+   invalidate();return true
+  }
+  when(screen) {
+   0->when{playRect.contains(x,y)->{screen=1;load(level)};mapRect.contains(x,y)->screen=2;settingsRect.contains(x,y)->modal=2}
+   1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->modal=1;soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->hintVisible=true;resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
+   2->{if(homeRect.contains(x,y))screen=0 else hit.forEach{(k,r)->if(k.startsWith("level")&&r.contains(x,y)){val n=k.removePrefix("level").toInt();if(n<=unlocked){screen=1;load(n)}}}}
   }
   invalidate();return true
  }
- private fun boardTap(x:Float,y:Float){if(y<digitY-20||y>digitY+digitH+20)return
-  for(d in 0..2)for(s in 0..6){val a=seg[s];val cx=xs[d]+(a[0]+a[2])*.5f*digitW;val cy=digitY+(a[1]+a[3])*.5f*digitH
-   if(abs(x-cx)<digitW*.24f&&abs(y-cy)<digitH*.08f){val id=d*7+s;val on=current[d] and (1 shl s)!=0
-    if(selected<0&&on)selected=id else if(selected>=0&&!on)move(selected,id) else if(on)selected=id
+ private fun tapBoard(x:Float,y:Float) {
+  if(y<digitY-22||y>digitY+digitH+22)return
+  for(d in 0..2)for(s in 0..6) {
+   val a=seg[s];val cx=digitXs[d]+(a[0]+a[2])*.5f*digitW;val cy=digitY+(a[1]+a[3])*.5f*digitH
+   if(abs(x-cx)<digitW*.26f&&abs(y-cy)<digitH*.09f) {
+    val id=d*7+s;val on=current[d] and (1 shl s)!=0
+    if(selected<0&&on)selected=id else if(selected>=0&&!on)finishMove(selected,id) else if(on)selected=id
     return
    }
   }
