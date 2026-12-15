@@ -39,8 +39,18 @@ jobs:
 
       - name: Configure NDK
         run: |
+          NDK_BIN="$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
           echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          # cargo-quad-apk expects GNU-style target-prefixed tool names.
+          # Android NDK ships the equivalent LLVM tools without these prefixes.
+          for target in aarch64-linux-android x86_64-linux-android; do
+            ln -sf llvm-ar "$NDK_BIN/$target-ar"
+            ln -sf llvm-ranlib "$NDK_BIN/$target-ranlib"
+            ln -sf llvm-strip "$NDK_BIN/$target-strip"
+          done
+          test -x "$NDK_BIN/aarch64-linux-android-ar"
+          "$NDK_BIN/aarch64-linux-android-ar" --version
 
       - name: Cache Macroquad Android packager
         id: quad-apk-cache
