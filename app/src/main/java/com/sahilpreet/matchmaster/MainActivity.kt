@@ -72,6 +72,8 @@ private class GameView(ctx:Context):View(ctx) {
  private var topInset=0f
  private var bottomInset=0f
  private var W=0f;private var H=0f
+ private var mapStart=1
+ private var touchDownY=0f
  private var digitW=0f;private var digitH=0f;private var digitY=0f;private var digitXs=FloatArray(3)
  private var homeRect=RectF();private var pauseRect=RectF();private var soundRect=RectF()
  private var hintRect=RectF();private var resetRect=RectF();private var nextRect=RectF()
@@ -253,13 +255,13 @@ private class GameView(ctx:Context):View(ctx) {
  private fun drawMap(c:Canvas) {
   brand(c);homeRect=RectF(17f,59f,53f,95f);iconButton(c,homeRect,"back")
   center(c,"WORLD MAP",W/2,83f,17f,navy,true)
-  center(c,"Every solved puzzle lights the next node",W/2,103f,9f,muted)
+  center(c,"SWIPE UP OR DOWN TO EXPLORE THE PATH",W/2,103f,8f,muted)
   val world=RectF(19f,113f,W-19f,121f);round(c,world,grey,4f)
   val worldFill=((unlocked-1)%10)/10f
   if(worldFill>0f)round(c,RectF(world.left,world.top,world.left+world.width()*worldFill,world.bottom),mint,4f)
   val start=145f;val gap=76f;val node=23f
   
-  val first=(unlocked-3).coerceAtLeast(1)
+  val first=mapStart.coerceAtLeast(1)
   val maxRows=8
   for(offset in 0 until maxRows) {
    val i=first+offset;val row=offset;val x=W/2+sin(row*1.15).toFloat()*min(105f,W*.29f);val y=start+row*gap
@@ -280,7 +282,7 @@ private class GameView(ctx:Context):View(ctx) {
   center(c,when(modal){1->"PAUSED";2->"SETTINGS";else->"LEVEL COMPLETE!"},W/2,r.top+43f,20f,navy,true)
   if(modal==3){center(c,"★  ".repeat(earnedStars).trim(),W/2,r.top+83f,28f,yellow,true);center(c,"LEVEL $level CLEARED!",W/2,r.top+112f,13f,mint,true);center(c,"+$levelReward COINS   •   +$earnedStars STARS",W/2,r.top+137f,10f,yellow,true);center(c,"Moves: $moves     Time: ${formatTime(elapsed)}",W/2,r.top+157f,9f,muted)}
   val labels=when(modal){1->listOf("RESUME","RESTART","LEVEL MAP");2->listOf(if(soundOn)"SOUND  ON" else "SOUND  OFF","DONE");else->listOf("NEXT LEVEL","LEVEL MAP")}
-  labels.forEachIndexed{i,s->val b=RectF(r.left+22,r.top+(if(modal==3)125f else 65f)+i*48,r.right-22,r.top+(if(modal==3)166f else 106f)+i*48);button(c,b,s,if(i==0)mint else 0xff293553.toInt(),if(i==0) 0xff102b38.toInt() else navy);hit["modal$i"]=b}
+  labels.forEachIndexed{i,s->val b=RectF(r.left+22,r.top+(if(modal==3)190f else 65f)+i*48,r.right-22,r.top+(if(modal==3)166f else 106f)+i*48);button(c,b,s,if(i==0)mint else 0xff293553.toInt(),if(i==0) 0xff102b38.toInt() else navy);hit["modal$i"]=b}
  }
  private fun formatTime(ms:Long):String {val s=(ms/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
  private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
@@ -300,8 +302,11 @@ private class GameView(ctx:Context):View(ctx) {
   } else beep(false)
  }
  override fun onTouchEvent(e:MotionEvent):Boolean {
+  if(e.action==MotionEvent.ACTION_DOWN){touchDownY=e.y/density;return true}
   if(e.action!=MotionEvent.ACTION_UP)return true
-  val x=e.x/density;val y=e.y/density-topInset/density
+  val rawY=e.y/density
+  val x=e.x/density;val y=rawY-topInset/density
+  if(screen==2&&modal==0&&abs(rawY-touchDownY)>34f){mapStart=(mapStart+if(rawY<touchDownY)4 else -4).coerceIn(1,(unlocked+1).coerceAtLeast(1));invalidate();return true}
   if(modal!=0) {
    when(modal) {
     1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()-elapsed};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
@@ -311,7 +316,7 @@ private class GameView(ctx:Context):View(ctx) {
    invalidate();return true
   }
   when(screen) {
-   0->when{playRect.contains(x,y)->{screen=1;load(level)};mapRect.contains(x,y)->screen=2;settingsRect.contains(x,y)->modal=2}
+   0->when{playRect.contains(x,y)->{screen=1;load(level)};mapRect.contains(x,y)->{mapStart=(unlocked-3).coerceAtLeast(1);screen=2};settingsRect.contains(x,y)->modal=2}
    1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->{elapsed=SystemClock.elapsedRealtime()-started;modal=1};soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->showHint();resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
    2->{if(homeRect.contains(x,y))screen=0 else hit.forEach{(k,r)->if(k.startsWith("level")&&r.contains(x,y)){val n=k.removePrefix("level").toInt();if(n<=unlocked){screen=1;load(n)}}}}
   }
