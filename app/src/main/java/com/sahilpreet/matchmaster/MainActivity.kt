@@ -112,10 +112,17 @@ private class GameView(ctx:Context):View(ctx) {
   super.onDraw(canvas);density=resources.displayMetrics.density
   canvas.save();canvas.scale(density,density);W=width/density;H=height/density
   if(screen==1&&modal==0&&!won){elapsed=SystemClock.elapsedRealtime()-started;postInvalidateDelayed(1000)}
-  hit.clear();canvas.drawColor(bg)
+  hit.clear();canvas.drawColor(bg);drawBackdrop(canvas)
   when(screen){0->drawHome(canvas);1->drawGame(canvas);2->drawMap(canvas)}
   if(modal!=0)drawModal(canvas)
   canvas.restore()
+ }
+ private fun drawBackdrop(c:Canvas) {
+  p.style=Paint.Style.FILL
+  p.color=0x1c7b78ff;c.drawCircle(W-12f,145f,74f,p)
+  p.color=0x18ffbd78;c.drawCircle(18f,H*.66f,92f,p)
+  p.color=0x16ff8fb1;c.drawCircle(W-8f,H*.82f,58f,p)
+  p.color=0x1474d9c4;c.drawCircle(28f,270f,28f,p)
  }
  private fun text(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.LEFT) {
   p.color=color;p.textSize=size;p.typeface=if(bold)Typeface.create("sans-serif-rounded",Typeface.BOLD) else Typeface.create("sans-serif",Typeface.NORMAL);p.textAlign=align;p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
@@ -130,7 +137,11 @@ private class GameView(ctx:Context):View(ctx) {
  }
  private fun pill(c:Canvas,r:RectF,s:String,color:Int,tc:Int) {round(c,r,color,r.height()/2);center(c,s,r.centerX(),r.centerY()+4,11f,tc,true)}
  private fun button(c:Canvas,r:RectF,s:String,color:Int,tc:Int=Color.WHITE) {
-  round(c,r,color,15f,true);center(c,s,r.centerX(),r.centerY()+4.5f,12f,tc,true)
+  val light=Color.rgb(min(255,Color.red(color)+22),min(255,Color.green(color)+22),min(255,Color.blue(color)+22))
+  p.shader=LinearGradient(r.left,r.top,r.right,r.bottom,light,color,Shader.TileMode.CLAMP);p.style=Paint.Style.FILL
+  p.setShadowLayer(9f,0f,4f,0x1b27345f);c.drawRoundRect(r,15f,15f,p);p.clearShadowLayer();p.shader=null
+  p.color=0x55ffffff;p.style=Paint.Style.STROKE;p.strokeWidth=1f;c.drawRoundRect(r,15f,15f,p);p.style=Paint.Style.FILL
+  center(c,s,r.centerX(),r.centerY()+4.5f,12f,tc,true)
  }
  private fun iconButton(c:Canvas,r:RectF,name:String,color:Int=paper) {
   round(c,r,color,14f,true);val x=r.centerX();val y=r.centerY()
@@ -178,7 +189,8 @@ private class GameView(ctx:Context):View(ctx) {
   pauseRect=RectF(W-53f,59f,W-17f,95f);iconButton(c,pauseRect,"pause")
   val coin=RectF(W/2-42,62f,W/2+42,91f);pill(c,coin,"✦  "+(unlocked*12),Color.rgb(255,242,210),Color.rgb(160,105,20))
   val progress=RectF(18f,108f,W-18f,114f);round(c,progress,grey,4f)
-  round(c,RectF(progress.left,progress.top,progress.left+progress.width()*.72f,progress.bottom),mint,4f)
+  val progressValue=((level%10)+1)/10f
+  round(c,RectF(progress.left,progress.top,progress.left+progress.width()*progressValue,progress.bottom),mint,4f)
   center(c,"LEVEL $level",W/2,145f,17f,navy,true)
   val tag=RectF(W/2-39,154f,W/2+39,174f);pill(c,tag,puzzle.difficulty,Color.rgb(235,232,255),purple)
   val boardTop=max(188f,H*.235f);val boardH=min(300f,H*.39f)
@@ -218,7 +230,7 @@ private class GameView(ctx:Context):View(ctx) {
   center(c,"Keep going — the road never ends!",W/2,104f,9f,muted)
   val start=130f;val gap=76f;val node=23f
   
-  val first=(level-3).coerceAtLeast(1)
+  val first=(unlocked-3).coerceAtLeast(1)
   val maxRows=8
   for(offset in 0 until maxRows) {
    val i=first+offset;val row=offset;val x=W/2+sin(row*1.15).toFloat()*min(105f,W*.29f);val y=start+row*gap
@@ -230,7 +242,7 @@ private class GameView(ctx:Context):View(ctx) {
    center(c,if(i<unlocked)"★" else if(i==unlocked)i.toString() else "•",x,y+5,if(i<unlocked)15f else 12f,Color.WHITE,true)
    hit["level$i"]=RectF(x-node-8,y-node-8,x+node+8,y+node+8)
   }
-  val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"LEVELS $first – ${first+maxRows-1}   •   NEVER ENDING",W/2,H-29f,9f,blue,true)
+  val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"LEVELS $first – ${first+maxRows-1}   •   INFINITE CHALLENGES",W/2,H-29f,9f,blue,true)
  }
  private fun drawModal(c:Canvas) {
   p.color=0x990f1735.toInt();c.drawRect(0f,0f,W,H,p)
@@ -255,7 +267,7 @@ private class GameView(ctx:Context):View(ctx) {
   val x=e.x/density;val y=e.y/density
   if(modal!=0) {
    when(modal) {
-    1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
+    1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()-elapsed};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
     2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()}}
     3->when{hit["modal0"]?.contains(x,y)==true->{modal=0;screen=1;load(level+1)};hit["modal1"]?.contains(x,y)==true->{modal=0;screen=2}}
    }
