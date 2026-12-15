@@ -43,8 +43,8 @@ jobs:
       - name: Install cargo-apk
         run: cargo install cargo-apk --locked
 
-      - name: Build release APK
-        run: cargo apk build --release --target aarch64-linux-android
+      - name: Build installable debug APK
+        run: cargo apk build --target aarch64-linux-android
 
       - name: Locate APK
         id: apk
