@@ -217,19 +217,20 @@ private class GameView(ctx:Context):View(ctx) {
   center(c,"YOUR JOURNEY",W/2,83f,16f,navy,true)
   center(c,"Keep going — the road never ends!",W/2,104f,9f,muted)
   val start=130f;val gap=76f;val node=23f
-  val scroll=(level-1).coerceAtLeast(0)/20*gap*20f
-  val maxRows= min(30,maxOf(20,unlocked+5))
-  for(i in 1..maxRows) {
-   val row=i-1;val x=W/2+sin(row*1.15)*min(105f,W*.29f);val y=start+row*gap-scroll
+  
+  val first=(level-3).coerceAtLeast(1)
+  val maxRows=20
+  for(offset in 0 until maxRows) {
+   val i=first+offset;val row=offset;val x=W/2+sin(row*1.15).toFloat()*min(105f,W*.29f);val y=start+row*gap
    if(y<120f||y>H-55f)continue
    val color=when{ i<unlocked->mint;i==unlocked->blue;else->0xffdfe3ee.toInt()}
-   if(i<maxRows){val nx=W/2+sin((row+1)*1.15)*min(105f,W*.29f);val ny=y+gap; p.color=0xffd6dcec.toInt();p.strokeWidth=5f;p.pathEffect=DashPathEffect(floatArrayOf(5f,7f),0f);c.drawLine(x,y,nx,ny,p);p.pathEffect=null}
+   if(offset<maxRows-1){val nx=W/2+sin((row+1)*1.15).toFloat()*min(105f,W*.29f);val ny=y+gap; p.color=0xffd6dcec.toInt();p.strokeWidth=5f;p.pathEffect=DashPathEffect(floatArrayOf(5f,7f),0f);c.drawLine(x,y,nx,ny,p);p.pathEffect=null}
    p.color=color;c.drawCircle(x,y,node+4,p);p.color=Color.WHITE;c.drawCircle(x,y,node,p)
    p.color=color;c.drawCircle(x,y,node-5,p)
    center(c,if(i<unlocked)"★" else if(i==unlocked)i.toString() else "•",x,y+5,if(i<unlocked)15f else 12f,Color.WHITE,true)
    hit["level$i"]=RectF(x-node-8,y-node-8,x+node+8,y+node+8)
   }
-  val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"UNLOCKED: $unlocked   •   INFINITE LEVELS",W/2,H-29f,9f,blue,true)
+  val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"LEVELS $first – ${first+maxRows-1}   •   NEVER ENDING",W/2,H-29f,9f,blue,true)
  }
  private fun drawModal(c:Canvas) {
   p.color=0x990f1735.toInt();c.drawRect(0f,0f,W,H,p)
@@ -237,7 +238,7 @@ private class GameView(ctx:Context):View(ctx) {
   center(c,when(modal){1->"PAUSED";2->"SETTINGS";else->"LEVEL COMPLETE!"},W/2,r.top+43f,20f,navy,true)
   if(modal==3){center(c,"★  ★  ★",W/2,r.top+80f,25f,yellow,true);center(c,"Great move! Level $level solved.",W/2,r.top+105f,11f,muted)}
   val labels=when(modal){1->listOf("RESUME","RESTART","LEVEL MAP");2->listOf(if(soundOn)"SOUND  ON" else "SOUND  OFF","DONE");else->listOf("NEXT LEVEL","LEVEL MAP")}
-  labels.forEachIndexed{i,s->val b=RectF(r.left+22,r.top+(if(modal==3)125f else 65f)+i*48,r.right-22,r.top+(if(modal==3)166f else 106f)+i*48);button(c,b,s,if(i==0)blue else 0xffeef1fb.toInt(),if(i==0)Color.WHITE:blue);hit["modal$i"]=b}
+  labels.forEachIndexed{i,s->val b=RectF(r.left+22,r.top+(if(modal==3)125f else 65f)+i*48,r.right-22,r.top+(if(modal==3)166f else 106f)+i*48);button(c,b,s,if(i==0)blue else 0xffeef1fb.toInt(),if(i==0) Color.WHITE else blue);hit["modal$i"]=b}
  }
  private fun formatTime(ms:Long):String {val s=(ms/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
  private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
