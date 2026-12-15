@@ -6,7 +6,9 @@ import android.graphics.*
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
+import android.view.WindowInsets
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.*
@@ -67,12 +69,21 @@ private class GameView(ctx:Context):View(ctx) {
   floatArrayOf(.18f,.5f,.82f,.5f))
  private val hit=mutableMapOf<String,RectF>()
  private var density=1f
+ private var topInset=0f
+ private var bottomInset=0f
  private var W=0f;private var H=0f
  private var digitW=0f;private var digitH=0f;private var digitY=0f;private var digitXs=FloatArray(3)
  private var homeRect=RectF();private var pauseRect=RectF();private var soundRect=RectF()
  private var hintRect=RectF();private var resetRect=RectF();private var nextRect=RectF()
  private var playRect=RectF();private var mapRect=RectF();private var settingsRect=RectF()
- init { puzzle=generate(level); current=puzzle.start.copyOf(); started=SystemClock.elapsedRealtime() }
+ init {
+  puzzle=generate(level);current=puzzle.start.copyOf();started=SystemClock.elapsedRealtime()
+  setOnApplyWindowInsetsListener { _,insets ->
+   if(Build.VERSION.SDK_INT>=30){val bars=insets.getInsets(WindowInsets.Type.systemBars());topInset=bars.top.toFloat();bottomInset=bars.bottom.toFloat()}
+   else {@Suppress("DEPRECATION") val top=insets.systemWindowInsetTop;@Suppress("DEPRECATION") val bottom=insets.systemWindowInsetBottom;topInset=top.toFloat();bottomInset=bottom.toFloat()}
+   invalidate();insets
+  }
+ }
  private fun generate(n:Int):Puzzle {
   val all=mutableListOf<Pair<IntArray,String>>()
   for(a in 0..9) for(b in 0..9) {
@@ -118,7 +129,7 @@ private class GameView(ctx:Context):View(ctx) {
  }
  override fun onDraw(canvas:Canvas) {
   super.onDraw(canvas);density=resources.displayMetrics.density
-  canvas.save();canvas.scale(density,density);W=width/density;H=height/density
+  canvas.save();canvas.translate(0f,topInset);canvas.scale(density,density);W=width/density;H=(height-topInset-bottomInset)/density
   if(screen==1&&modal==0&&!won){elapsed=SystemClock.elapsedRealtime()-started;postInvalidateDelayed(1000)}
   hit.clear();canvas.drawColor(bg);drawBackdrop(canvas)
   when(screen){0->drawHome(canvas);1->drawGame(canvas);2->drawMap(canvas)}
@@ -290,7 +301,7 @@ private class GameView(ctx:Context):View(ctx) {
  }
  override fun onTouchEvent(e:MotionEvent):Boolean {
   if(e.action!=MotionEvent.ACTION_UP)return true
-  val x=e.x/density;val y=e.y/density
+  val x=e.x/density;val y=e.y/density-topInset/density
   if(modal!=0) {
    when(modal) {
     1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()-elapsed};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
