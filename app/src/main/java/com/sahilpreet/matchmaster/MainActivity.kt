@@ -21,7 +21,7 @@ class MainActivity : Activity() {
   setContentView(GameView(this))
  }
 }
-private data class Puzzle(val start:IntArray,val answer:IntArray,val equation:String,val title:String,val hint:String,val difficulty:String)
+private data class Puzzle(val start:IntArray,val answer:IntArray,val equation:String,val title:String,val hint:String,val difficulty:String,val hintFrom:Int,val hintTo:Int)
 private class GameView(ctx:Context):View(ctx) {
  private val prefs=ctx.getSharedPreferences("match_master_progress",0)
  private var unlocked=prefs.getInt("unlocked",1).coerceAtLeast(1)
@@ -93,15 +93,15 @@ private class GameView(ctx:Context):View(ctx) {
        val eq="$a ${item.second} $b = $c"
        val difficulty=when {n<6->"STARTER";n<16->"TRICKY";n<36->"TOUGH";n<76->"EXPERT";else->"MASTER"}
        val title=when(n%5){0->"One clever move";1->"Think outside the box";2->"Matchstick mystery";3->"The brain teaser";else->"Make it add up"}
-       val hint="Move one matchstick to make $eq true."
-       return Puzzle(initial,sm,eq,title,hint,difficulty)
+       val hint="Move the highlighted match to the highlighted empty slot."
+       return Puzzle(initial,sm,eq,title,hint,difficulty,to*7+t,from*7+f)
       }
      }
     }
    }
   }
   // Guaranteed valid fallback: 1 + 1 = 3 -> 1 + 1 = 2
-  return Puzzle(intArrayOf(masks[1],masks[1],masks[3]),intArrayOf(masks[1],masks[1],masks[2]),"1 + 1 = 3","One clever move","Move one match on the result.","STARTER")
+  return Puzzle(intArrayOf(masks[1],masks[1],masks[3]),intArrayOf(masks[1],masks[1],masks[2]),"1 + 1 = 3","One clever move","Move the highlighted match to the highlighted empty slot.","STARTER",16,18)
  }
  private fun load(n:Int=level) {
   level=n.coerceAtLeast(1);puzzle=generate(level);current=puzzle.start.copyOf()
@@ -206,7 +206,7 @@ private class GameView(ctx:Context):View(ctx) {
   for(s in 0..6) {
    val a=seg[s];val active=mask and (1 shl s)!=0
    val x1=x+a[0]*dw;val y1=y+a[1]*dh;val x2=x+a[2]*dw;val y2=y+a[3]*dh
-   p.color=if(active){if(selected==d*7+s)blue else wood}else 0xffedf0f6.toInt()
+   p.color=if(active){if(selected==d*7+s)blue else wood}else if(hintVisible&&d*7+s==puzzle.hintTo)mint else 0xffedf0f6.toInt()
    p.strokeWidth=if(active)dw*.085f else dw*.052f;p.strokeCap=Paint.Cap.ROUND
    c.drawLine(x1,y1,x2,y2,p)
    if(active){p.color=red;c.drawCircle(x1,y1,dw*.035f,p);c.drawCircle(x2,y2,dw*.035f,p)}
@@ -255,15 +255,15 @@ private class GameView(ctx:Context):View(ctx) {
   val x=e.x/density;val y=e.y/density
   if(modal!=0) {
    when(modal) {
-    1->when{hit["modal0"]?.contains(x,y)==true->modal=0;hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
-    2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->modal=0}
+    1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
+    2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()}}
     3->when{hit["modal0"]?.contains(x,y)==true->{modal=0;screen=1;load(level+1)};hit["modal1"]?.contains(x,y)==true->{modal=0;screen=2}}
    }
    invalidate();return true
   }
   when(screen) {
    0->when{playRect.contains(x,y)->{screen=1;load(level)};mapRect.contains(x,y)->screen=2;settingsRect.contains(x,y)->modal=2}
-   1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->modal=1;soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->hintVisible=true;resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
+   1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->{elapsed=SystemClock.elapsedRealtime()-started;modal=1};soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->{hintVisible=true;selected=puzzle.hintFrom;beep(true)};resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
    2->{if(homeRect.contains(x,y))screen=0 else hit.forEach{(k,r)->if(k.startsWith("level")&&r.contains(x,y)){val n=k.removePrefix("level").toInt();if(n<=unlocked){screen=1;load(n)}}}}
   }
   invalidate();return true
