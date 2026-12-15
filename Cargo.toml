@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "Offline matchstick number puzzle game built with Rust and Macroquad"
 license = "MIT"
+autobins = false
+
+[lib]
+path = "src/main.rs"
+crate-type = ["cdylib"]
 
 [dependencies]
 macroquad = "0.4"
