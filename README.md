@@ -1,22 +1,22 @@
 # Match Master
 
-A lightweight offline Android matchstick puzzle game built with native Kotlin and Android Views.
+A native Kotlin Android matchstick puzzle game.
 
-## Features
-- Native Android app; no Rust, Macroquad, network access, or runtime permissions.
-- Matchstick-style seven-segment number puzzle.
-- Tap an occupied matchstick, then tap an empty segment to move it.
-- Move counter and reset button.
-- Launcher icon included.
+## Gameplay
+- 10 progressive levels, each with a different matchstick challenge.
+- Move exactly one match to transform the shown digit into the target digit.
+- Tap an occupied match, then tap an empty segment.
+- Level progress is saved locally on the device.
+- Hint and reset controls.
+- Works offline; no network permission or account required.
+- Custom launcher icon.
 
 ## Build
-Open this project in Android Studio or run:
-
 ```bash
-gradle assembleDebug
+gradle --no-daemon assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`
+APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Package
 `com.sahilpreet.matchmaster`
