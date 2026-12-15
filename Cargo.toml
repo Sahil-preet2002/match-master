@@ -1,0 +1,15 @@
+[package]
+name = "match-master"
+version = "0.1.0"
+edition = "2021"
+description = "Offline matchstick number puzzle game built with Rust and Macroquad"
+license = "MIT"
+
+[dependencies]
+macroquad = "0.4"
+
+[package.metadata.android]
+app_name = "Match Master"
+package_name = "com.sahilpreet.matchmaster"
+});
+//
