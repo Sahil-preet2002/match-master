@@ -11,5 +11,3 @@ macroquad = "0.4"
 [package.metadata.android]
 app_name = "Match Master"
 package_name = "com.sahilpreet.matchmaster"
-});
-//
