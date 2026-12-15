@@ -241,20 +241,23 @@ private class GameView(ctx:Context):View(ctx) {
  }
  private fun drawMap(c:Canvas) {
   brand(c);homeRect=RectF(17f,59f,53f,95f);iconButton(c,homeRect,"back")
-  center(c,"YOUR JOURNEY",W/2,83f,16f,navy,true)
-  center(c,"Keep going — the road never ends!",W/2,104f,9f,muted)
-  val start=130f;val gap=76f;val node=23f
+  center(c,"WORLD MAP",W/2,83f,17f,navy,true)
+  center(c,"Every solved puzzle lights the next node",W/2,103f,9f,muted)
+  val world=RectF(19f,113f,W-19f,121f);round(c,world,grey,4f)
+  val worldFill=((unlocked-1)%10)/10f
+  if(worldFill>0f)round(c,RectF(world.left,world.top,world.left+world.width()*worldFill,world.bottom),mint,4f)
+  val start=145f;val gap=76f;val node=23f
   
   val first=(unlocked-3).coerceAtLeast(1)
   val maxRows=8
   for(offset in 0 until maxRows) {
    val i=first+offset;val row=offset;val x=W/2+sin(row*1.15).toFloat()*min(105f,W*.29f);val y=start+row*gap
    if(y<120f||y>H-55f)continue
-   val color=when{ i<unlocked->mint;i==unlocked->blue;else->0xffdfe3ee.toInt()}
+   val color=when{ i<unlocked->mint;i==unlocked->purple;else->0xff3b4666.toInt()}
    if(offset<maxRows-1){val nx=W/2+sin((row+1)*1.15).toFloat()*min(105f,W*.29f);val ny=y+gap; p.color=0xffd6dcec.toInt();p.strokeWidth=5f;p.pathEffect=DashPathEffect(floatArrayOf(5f,7f),0f);c.drawLine(x,y,nx,ny,p);p.pathEffect=null}
-   p.color=color;c.drawCircle(x,y,node+4,p);p.color=Color.WHITE;c.drawCircle(x,y,node,p)
+   p.color=0x663f4d76.toInt();c.drawCircle(x,y,node+6,p);p.color=surface;c.drawCircle(x,y,node,p)
    p.color=color;c.drawCircle(x,y,node-5,p)
-   center(c,if(i<unlocked)"★" else if(i==unlocked)i.toString() else "•",x,y+5,if(i<unlocked)15f else 12f,Color.WHITE,true)
+   center(c,if(i<unlocked)"★" else if(i==unlocked)i.toString() else "🔒",x,y+5,if(i<unlocked)15f else 12f,if(i<unlocked)yellow else navy,true)
    hit["level$i"]=RectF(x-node-8,y-node-8,x+node+8,y+node+8)
   }
   val foot=RectF(18f,H-52f,W-18f,H-16f);round(c,foot,Color.WHITE,15f);center(c,"LEVELS $first – ${first+maxRows-1}   •   INFINITE CHALLENGES",W/2,H-29f,9f,blue,true)
@@ -281,7 +284,7 @@ private class GameView(ctx:Context):View(ctx) {
    totalStars+=maxOf(0,earnedStars-previousStars)
    coins+=levelReward
    unlocked=maxOf(unlocked,level+1)
-   prefs.edit().putInt("unlocked",unlocked).putInt("coins",coins).putInt("totalStars",totalStars).putInt("stars_$level",maxOf(previousStars,earnedStars)).apply()
+   prefs.edit().putInt("unlocked",unlocked).putInt("level",unlocked).putInt("coins",coins).putInt("totalStars",totalStars).putInt("stars_$level",maxOf(previousStars,earnedStars)).apply()
    beep(true);modal=3
   } else beep(false)
  }
@@ -291,7 +294,7 @@ private class GameView(ctx:Context):View(ctx) {
   if(modal!=0) {
    when(modal) {
     1->when{hit["modal0"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()-elapsed};hit["modal1"]?.contains(x,y)==true->{modal=0;load()};hit["modal2"]?.contains(x,y)==true->{modal=0;screen=2}}
-    2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()}}
+    2->when{hit["modal0"]?.contains(x,y)==true->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hit["modal1"]?.contains(x,y)==true->{modal=0;started=SystemClock.elapsedRealtime()-elapsed}}
     3->when{hit["modal0"]?.contains(x,y)==true->{modal=0;screen=1;load(level+1)};hit["modal1"]?.contains(x,y)==true->{modal=0;screen=2}}
    }
    invalidate();return true
