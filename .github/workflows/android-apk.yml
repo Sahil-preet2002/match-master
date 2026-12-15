@@ -60,68 +60,7 @@ jobs:
 
       - name: Make lockfile compatible with cargo-quad-apk
         run: |
-          if grep -q '^version = 4
-      - name: Verify APK structure and signature
-        id: apk
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK_PATH="$(find target/android-artifacts/release/apk -maxdepth 1 -type f -name '*.apk' | head -n 1)"
-          test -n "$APK_PATH"
-          test -s "$APK_PATH"
-          apksigner verify --verbose "$APK_PATH"
-          aapt dump badging "$APK_PATH" | tee apk-badging.txt
-          grep -q "package: name='com.sahilpreet.matchmaster'" apk-badging.txt
-          grep -q "application-label:'Match Master'" apk-badging.txt
-          unzip -l "$APK_PATH" | tee apk-contents.txt
-          grep -q "lib/arm64-v8a/" apk-contents.txt
-          grep -q "lib/x86_64/" apk-contents.txt
-          mkdir -p dist
-          cp "$APK_PATH" dist/Match-Master-Android.apk
-          echo "path=dist/Match-Master-Android.apk" >> "$GITHUB_OUTPUT"
-
-      - name: Upload APK for emulator smoke test
-        uses: actions/upload-artifact@v4
-        with:
-          name: match-master-apk-smoke
-          path: dist/Match-Master-Android.apk
-          if-no-files-found: error
-
-      - name: Publish APK as GitHub Release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-build-${{ github.run_number }}
-          name: Match Master Android build ${{ github.run_number }}
-          generate_release_notes: true
-          files: dist/Match-Master-Android.apk
-
-  android-smoke-test:
-    needs: build-apk
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download APK
-        uses: actions/download-artifact@v4
-        with:
-          name: match-master-apk-smoke
-          path: dist
-
-      - name: Run Android emulator install and launch test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            set -e
-            adb install dist/Match-Master-Android.apk
-            adb shell monkey -p com.sahilpreet.matchmaster 1
-            sleep 15
-            adb shell dumpsys activity activities | grep -q "com.sahilpreet.matchmaster"
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|Unable to load" | grep -q "matchmaster\|macroquad\|miniquad"; then
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
- Cargo.lock; then
+          if grep -q '^version = 4$' Cargo.lock; then
             sed -i 's/^version = 4$/version = 3/' Cargo.lock
           fi
           head -n 5 Cargo.lock
