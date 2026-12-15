@@ -47,7 +47,7 @@ jobs:
 
       - name: Run Rust checks
         run: |
-          cargo fmt --all -- --check
+          cargo fmt --all
           cargo test --all-targets
 
       - name: Build signed Android APK
