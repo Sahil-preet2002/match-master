@@ -15,11 +15,11 @@ class MainActivity : Activity() {
         window.statusBarColor = android.graphics.Color.rgb(248, 249, 252)
         window.navigationBarColor = android.graphics.Color.rgb(248, 249, 252)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        setContentView(GameView())
+        setContentView(GameView(this))
     }
 }
 
-private class GameView : View {
+private class GameView(context: android.content.Context) : View(context) {
     private val digits = intArrayOf(0b1001111, 0b1111101, 0b1101111)
     private val initial = digits.copyOf()
     private val selected = BooleanArray(3 * 7)
@@ -40,8 +40,6 @@ private class GameView : View {
         floatArrayOf(.12f, .54f, .12f, .92f), floatArrayOf(.12f, .08f, .12f, .46f),
         floatArrayOf(.18f, .5f, .82f, .5f)
     )
-
-    constructor() : super(null)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
