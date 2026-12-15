@@ -298,7 +298,7 @@ private class GameView(ctx:Context):View(ctx) {
   if(from<0 || to<0) {hintMessage="You're already on the right track!";hintVisible=true;invalidate();return}
   hintFrom=from;hintTo=to;selected=from;hintVisible=true
   val fromDigit=from/7+1;val toDigit=to/7+1
-  hintMessage="Move the glowing match from digit $fromDigit to the glowing empty slot on digit $toDigit."
+  hintMessage="Move match from digit $fromDigit → empty slot on digit $toDigit."
   beep(true);invalidate()
  }
  private fun tapBoard(x:Float,y:Float) {
