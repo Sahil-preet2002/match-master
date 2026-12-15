@@ -34,6 +34,9 @@ private class GameView(ctx:Context):View(ctx) {
  private var moves=0
  private var won=false
  private var hintVisible=false
+ private var hintFrom=-1
+ private var hintTo=-1
+ private var hintMessage="Tap HINT to reveal the next move."
  private var started=0L
  private var elapsed=0L
  private lateinit var puzzle:Puzzle
@@ -105,7 +108,7 @@ private class GameView(ctx:Context):View(ctx) {
  }
  private fun load(n:Int=level) {
   level=n.coerceAtLeast(1);puzzle=generate(level);current=puzzle.start.copyOf()
-  selected=-1;moves=0;won=false;hintVisible=false;elapsed=0;started=SystemClock.elapsedRealtime()
+  selected=-1;moves=0;won=false;hintVisible=false;hintFrom=-1;hintTo=-1;hintMessage="Tap HINT to reveal the next move.";elapsed=0;started=SystemClock.elapsedRealtime()
   prefs.edit().putInt("level",level).apply();invalidate()
  }
  override fun onDraw(canvas:Canvas) {
@@ -193,32 +196,35 @@ private class GameView(ctx:Context):View(ctx) {
   round(c,RectF(progress.left,progress.top,progress.left+progress.width()*progressValue,progress.bottom),mint,4f)
   center(c,"LEVEL $level",W/2,145f,17f,navy,true)
   val tag=RectF(W/2-39,154f,W/2+39,174f);pill(c,tag,puzzle.difficulty,Color.rgb(235,232,255),purple)
-  val boardTop=max(188f,H*.235f);val boardH=min(300f,H*.39f)
-  val board=RectF(14f,boardTop,W-14f,boardTop+boardH);round(c,board,Color.WHITE,25f,true)
-  center(c,puzzle.title, W/2,board.top+34f,18f,navy,true)
-  center(c,"MOVE 1 MATCHSTICK TO FIX THE EQUATION",W/2,board.top+54f,8f,muted,true)
-  digitW=min(W*.19f,76f);digitH=digitW*1.5f;digitY=board.top+91f
+  val boardTop=max(188f,H*.235f);val boardH=min(310f,H*.40f)
+  val board=RectF(14f,boardTop,W-14f,boardTop+boardH)
+  round(c,board,Color.WHITE,27f,true)
+  gradient(c,RectF(board.left,board.top,board.right,board.top+8f),mint,blue,5f)
+  pill(c,RectF(board.left+17f,board.top+18f,board.left+95f,board.top+41f),"BRAIN QUEST",0xffedf0ff.toInt(),blue)
+  center(c,puzzle.title,W/2,board.top+67f,19f,navy,true)
+  center(c,"MOVE ONE MATCHSTICK TO FIX THE EQUATION",W/2,board.top+87f,8f,muted,true)
+  digitW=min(W*.19f,76f);digitH=digitW*1.5f;digitY=board.top+119f
   digitXs=floatArrayOf(W*.17f-digitW/2,W*.50f-digitW/2,W*.83f-digitW/2)
   for(i in 0..2)drawDigit(c,digitXs[i],digitY,digitW,digitH,current[i],i)
   center(c,if(puzzle.equation.contains("+"))"+" else "−",W*.335f,digitY+digitH*.58f,27f,blue,true)
   center(c,"=",W*.665f,digitY+digitH*.58f,27f,blue,true)
-  center(c,"TAP A MATCH, THEN TAP AN EMPTY SLOT",W/2,board.bottom-17f,9f,muted,true)
-  val statsY=board.bottom+12f;val stat=RectF(17f,statsY,W-17f,statsY+61f);round(c,stat,Color.WHITE,16f)
+  center(c,"✦  TAP A MATCH  •  MOVE IT TO AN EMPTY SLOT",W/2,board.bottom-18f,8f,blue,true)
+  val statsY=board.bottom+12f;val stat=RectF(17f,statsY,W-17f,statsY+61f);round(c,stat,Color.WHITE,19f,true)
   text(c,"MOVES",31f,statsY+21f,8f,muted,true);text(c,moves.toString(),31f,statsY+45f,18f,navy,true)
   center(c,"TIME",W/2,statsY+21f,8f,muted,true);center(c,formatTime(elapsed),W/2,statsY+45f,17f,navy,true)
   soundRect=RectF(W-57f,statsY+10f,W-23f,statsY+46f);iconButton(c,soundRect,if(soundOn)"sound" else "mute")
   val actionY=stat.bottom+12f
   hintRect=RectF(19f,actionY, W/2-5f,actionY+42f);resetRect=RectF(W/2+5f,actionY,W-19f,actionY+42f)
-  button(c,hintRect,"✦  HINT",Color.rgb(255,241,207),Color.rgb(157,105,28))
-  button(c,resetRect,"↻  RESTART",Color.WHITE,navy)
-  if(hintVisible)center(c,puzzle.hint,W/2,actionY+60f,9f,purple)
+  button(c,hintRect,"✦  HINT  ·  1",Color.rgb(255,225,139),Color.rgb(120,75,12))
+  button(c,resetRect,"↻  RESTART",0xffe9edff.toInt(),navy)
+  center(c,if(hintVisible)hintMessage else "A little hint can get you unstuck.",W/2,actionY+60f,9f,purple)
   if(won){nextRect=RectF(24f,actionY+52f,W-24f,actionY+99f);button(c,nextRect,"NEXT LEVEL  ›",mint)}
  }
  private fun drawDigit(c:Canvas,x:Float,y:Float,dw:Float,dh:Float,mask:Int,d:Int) {
   for(s in 0..6) {
    val a=seg[s];val active=mask and (1 shl s)!=0
    val x1=x+a[0]*dw;val y1=y+a[1]*dh;val x2=x+a[2]*dw;val y2=y+a[3]*dh
-   p.color=if(active){if(selected==d*7+s)blue else wood}else if(hintVisible&&d*7+s==puzzle.hintTo)mint else 0xffedf0f6.toInt()
+   p.color=if(active){if(selected==d*7+s)blue else if(hintVisible&&d*7+s==hintFrom)0xffe49a36.toInt() else wood}else if(hintVisible&&d*7+s==hintTo)mint else 0xffe9ecf3.toInt()
    p.strokeWidth=if(active)dw*.085f else dw*.052f;p.strokeCap=Paint.Cap.ROUND
    c.drawLine(x1,y1,x2,y2,p)
    if(active){p.color=red;c.drawCircle(x1,y1,dw*.035f,p);c.drawCircle(x2,y2,dw*.035f,p)}
@@ -256,7 +262,7 @@ private class GameView(ctx:Context):View(ctx) {
  private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
  private fun finishMove(from:Int,to:Int) {
   val a=from/7;val b=from%7;val d=to/7;val s=to%7
-  current[a]=current[a] and (1 shl b).inv();current[d]=current[d] or (1 shl s);selected=-1;moves++
+  current[a]=current[a] and (1 shl b).inv();current[d]=current[d] or (1 shl s);selected=-1;hintVisible=false;hintFrom=-1;hintTo=-1;hintMessage="Tap HINT to reveal the next move.";moves++
   if(current.contentEquals(puzzle.answer)&&moves==1) {
    won=true;elapsed=SystemClock.elapsedRealtime()-started;unlocked=maxOf(unlocked,level+1)
    prefs.edit().putInt("unlocked",unlocked).apply();beep(true);modal=3
@@ -275,10 +281,25 @@ private class GameView(ctx:Context):View(ctx) {
   }
   when(screen) {
    0->when{playRect.contains(x,y)->{screen=1;load(level)};mapRect.contains(x,y)->screen=2;settingsRect.contains(x,y)->modal=2}
-   1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->{elapsed=SystemClock.elapsedRealtime()-started;modal=1};soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->{hintVisible=true;selected=puzzle.hintFrom;beep(true)};resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
+   1->when{homeRect.contains(x,y)->screen=0;pauseRect.contains(x,y)->{elapsed=SystemClock.elapsedRealtime()-started;modal=1};soundRect.contains(x,y)->{soundOn=!soundOn;prefs.edit().putBoolean("sound",soundOn).apply()};hintRect.contains(x,y)->showHint();resetRect.contains(x,y)->load(level);won&&nextRect.contains(x,y)->load(level+1);!won->tapBoard(x,y)}
    2->{if(homeRect.contains(x,y))screen=0 else hit.forEach{(k,r)->if(k.startsWith("level")&&r.contains(x,y)){val n=k.removePrefix("level").toInt();if(n<=unlocked){screen=1;load(n)}}}}
   }
   invalidate();return true
+ }
+ private fun showHint() {
+  // Find the next removable and missing segment by comparing the live board to the answer.
+  var from=-1;var to=-1
+  for(d in 0..2) {
+   val remove=current[d] and puzzle.answer[d].inv()
+   val add=puzzle.answer[d] and current[d].inv()
+   if(remove!=0 && from<0) from=d*7+Integer.numberOfTrailingZeros(remove)
+   if(add!=0 && to<0) to=d*7+Integer.numberOfTrailingZeros(add)
+  }
+  if(from<0 || to<0) {hintMessage="You're already on the right track!";hintVisible=true;invalidate();return}
+  hintFrom=from;hintTo=to;selected=from;hintVisible=true
+  val fromDigit=from/7+1;val toDigit=to/7+1
+  hintMessage="Move the glowing match from digit $fromDigit to the glowing empty slot on digit $toDigit."
+  beep(true);invalidate()
  }
  private fun tapBoard(x:Float,y:Float) {
   if(y<digitY-22||y>digitY+digitH+22)return
