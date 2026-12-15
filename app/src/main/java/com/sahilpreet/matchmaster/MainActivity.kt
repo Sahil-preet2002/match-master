@@ -219,7 +219,7 @@ private class GameView(ctx:Context):View(ctx) {
   val start=130f;val gap=76f;val node=23f
   
   val first=(level-3).coerceAtLeast(1)
-  val maxRows=20
+  val maxRows=8
   for(offset in 0 until maxRows) {
    val i=first+offset;val row=offset;val x=W/2+sin(row*1.15).toFloat()*min(105f,W*.29f);val y=start+row*gap
    if(y<120f||y>H-55f)continue
