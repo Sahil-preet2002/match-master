@@ -14,5 +14,10 @@ crate-type = ["cdylib"]
 macroquad = "0.4"
 
 [package.metadata.android]
-app_name = "Match Master"
-package_name = "com.sahilpreet.matchmaster"
+package = "com.sahilpreet.matchmaster"
+apk_name = "Match-Master"
+resources = "android-res"
+
+[package.metadata.android.application]
+label = "Match Master"
+icon = "@drawable/ic_launcher"
