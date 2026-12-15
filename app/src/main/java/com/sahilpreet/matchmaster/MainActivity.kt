@@ -15,9 +15,9 @@ import kotlin.random.Random
 class MainActivity : Activity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  window.statusBarColor=Color.rgb(247,248,255)
-  window.navigationBarColor=Color.rgb(247,248,255)
-  window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+  window.statusBarColor=Color.rgb(13,18,37)
+  window.navigationBarColor=Color.rgb(13,18,37)
+  window.decorView.systemUiVisibility=0
   setContentView(GameView(this))
  }
 }
@@ -25,6 +25,10 @@ private data class Puzzle(val start:IntArray,val answer:IntArray,val equation:St
 private class GameView(ctx:Context):View(ctx) {
  private val prefs=ctx.getSharedPreferences("match_master_progress",0)
  private var unlocked=prefs.getInt("unlocked",1).coerceAtLeast(1)
+ private var coins=prefs.getInt("coins",120)
+ private var totalStars=prefs.getInt("totalStars",0)
+ private var earnedStars=0
+ private var levelReward=0
  private var level=prefs.getInt("level",1).coerceAtLeast(1)
  private var screen=0 // home, play, map
  private var modal=0 // pause, settings, win
@@ -42,18 +46,19 @@ private class GameView(ctx:Context):View(ctx) {
  private lateinit var puzzle:Puzzle
  private val tone=ToneGenerator(AudioManager.STREAM_MUSIC,42)
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
- private val navy=Color.rgb(35,43,76)
- private val muted=Color.rgb(126,135,164)
- private val blue=Color.rgb(75,105,242)
- private val purple=Color.rgb(126,91,230)
- private val pink=Color.rgb(255,119,153)
+ private val navy=Color.rgb(239,243,255)
+ private val muted=Color.rgb(151,164,198)
+ private val blue=Color.rgb(86,135,255)
+ private val purple=Color.rgb(155,105,255)
+ private val pink=Color.rgb(255,105,151)
  private val yellow=Color.rgb(255,197,74)
- private val mint=Color.rgb(74,194,159)
- private val paper=Color.WHITE
- private val bg=Color.rgb(247,248,255)
- private val wood=Color.rgb(193,127,65)
- private val red=Color.rgb(211,72,81)
- private val grey=Color.rgb(222,226,238)
+ private val mint=Color.rgb(63,220,184)
+ private val paper=Color.rgb(31,40,68)
+ private val surface=Color.rgb(31,40,68)
+ private val bg=Color.rgb(13,18,37)
+ private val wood=Color.rgb(255,164,73)
+ private val red=Color.rgb(255,91,112)
+ private val grey=Color.rgb(55,67,101)
  private val masks=intArrayOf(63,6,91,79,102,109,125,7,127,111)
  private val seg=arrayOf(
   floatArrayOf(.18f,0f,.82f,0f),floatArrayOf(.88f,.08f,.88f,.46f),
@@ -122,10 +127,11 @@ private class GameView(ctx:Context):View(ctx) {
  }
  private fun drawBackdrop(c:Canvas) {
   p.style=Paint.Style.FILL
-  p.color=0x1c7b78ff;c.drawCircle(W-12f,145f,74f,p)
-  p.color=0x18ffbd78;c.drawCircle(18f,H*.66f,92f,p)
-  p.color=0x16ff8fb1;c.drawCircle(W-8f,H*.82f,58f,p)
-  p.color=0x1474d9c4;c.drawCircle(28f,270f,28f,p)
+  p.color=0x223e78ff;c.drawCircle(W-4f,145f,112f,p)
+  p.color=0x1e9a5cff;c.drawCircle(8f,H*.68f,120f,p)
+  p.color=0x1cfa5c98;c.drawCircle(W-10f,H*.84f,82f,p)
+  p.color=0x18ffffff;c.drawCircle(W*.48f,H*.48f,3f,p)
+  p.color=0x22ffffff;c.drawCircle(W*.18f,H*.22f,2f,p)
  }
  private fun text(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.LEFT) {
   p.color=color;p.textSize=size;p.typeface=if(bold)Typeface.create("sans-serif-rounded",Typeface.BOLD) else Typeface.create("sans-serif",Typeface.NORMAL);p.textAlign=align;p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
@@ -162,25 +168,26 @@ private class GameView(ctx:Context):View(ctx) {
   p.style=Paint.Style.FILL
  }
  private fun brand(c:Canvas) {
-  text(c,"MATCH",22f,34f,17f,navy,true);text(c,"MASTER",75f,34f,17f,blue,true)
-  text(c,"MATCHSTICK BRAIN QUEST",23f,48f,7f,muted,true)
+  text(c,"MATCH",22f,34f,18f,navy,true);text(c,"MASTER",78f,34f,18f,mint,true)
+  text(c,"THE MATCHSTICK PUZZLE LAB",23f,49f,7f,muted,true)
  }
  private fun drawHome(c:Canvas) {
-  brand(c);val coin=RectF(W-102f,16f,W-22f,46f);pill(c,coin,"✦  "+(unlocked*12),Color.rgb(255,242,210),Color.rgb(160,105,20))
-  settingsRect=RectF(W-51f,57f,W-15f,93f);iconButton(c,settingsRect,"gear")
+  brand(c);val coin=RectF(W-105f,15f,W-17f,47f);pill(c,coin,"✦  $coins",0xff3a3150.toInt(),yellow)
+  settingsRect=RectF(W-53f,59f,W-15f,99f);iconButton(c,settingsRect,"gear",surface)
   // bright illustrated hero panel
-  val hero=RectF(16f,H*.14f,W-16f,H*.48f);gradient(c,hero,Color.rgb(98,122,255),Color.rgb(157,104,230),25f)
-  center(c,"READY FOR A BRAIN BOOST?",W/2,hero.top+35,10f,Color.WHITE,true)
-  drawHeroMatches(c,W/2,hero.top+102)
-  center(c,"MATCH • THINK • WIN",W/2,hero.bottom-47,20f,Color.WHITE,true)
-  center(c,"Fresh challenges. No finish line.",W/2,hero.bottom-26,11f,0xffeeeaff.toInt())
-  val resume=RectF(28f,hero.bottom+18f,W-28f,hero.bottom+66f);button(c,resume,"CONTINUE  ›",mint);playRect=resume
-  val map=RectF(28f,resume.bottom+11f,W-28f,resume.bottom+55f);button(c,map,"LEVEL MAP",Color.WHITE,blue);mapRect=map
+  val hero=RectF(16f,H*.14f,W-16f,H*.48f);gradient(c,hero,0xff315dcb.toInt(),0xff873ed0.toInt(),29f)
+  pill(c,RectF(hero.left+18,hero.top+18,hero.left+105,hero.top+40),"DAILY QUEST",0x44ffffff,Color.WHITE)
+  center(c,"READY FOR A BRAIN BOOST?",W/2,hero.top+63,11f,Color.WHITE,true)
+  drawHeroMatches(c,W/2,hero.top+126)
+  center(c,"MATCH  •  THINK  •  WIN",W/2,hero.bottom-48,20f,Color.WHITE,true)
+  center(c,"Solve it. Earn stars. Unlock the next stage.",W/2,hero.bottom-26,10f,0xffeeeaff.toInt())
+  val resume=RectF(28f,hero.bottom+18f,W-28f,hero.bottom+68f);button(c,resume,"▶   CONTINUE  •  LEVEL $level",mint,0xff102b38.toInt());playRect=resume
+  val map=RectF(28f,resume.bottom+12f,W-28f,resume.bottom+58f);button(c,map,"EXPLORE LEVEL MAP",surface,navy);mapRect=map
   val statsY=map.bottom+23f
-  val stats=RectF(25f,statsY,W-25f,statsY+62f);round(c,stats,Color.WHITE,18f)
-  center(c,"LEVEL",W*.25f,statsY+23,9f,muted,true);center(c,unlocked.toString(),W*.25f,statsY+46,18f,navy,true)
-  center(c,"BEST STREAK",W*.75f,statsY+23,9f,muted,true);center(c,"★  "+maxOf(0,unlocked-1),W*.75f,statsY+46,18f,navy,true)
-  center(c,"OFFLINE PLAY  •  UNLIMITED LEVELS",W/2,H-24,9f,muted,true)
+  val stats=RectF(25f,statsY,W-25f,statsY+68f);round(c,stats,surface,19f,true)
+  center(c,"CURRENT LEVEL",W*.25f,statsY+24,9f,muted,true);center(c,level.toString(),W*.25f,statsY+51,21f,navy,true)
+  center(c,"TOTAL STARS",W*.75f,statsY+24,9f,muted,true);center(c,"★  $totalStars",W*.75f,statsY+51,21f,yellow,true)
+  center(c,"OFFLINE  •  ENDLESS LEVELS  •  YOUR BEST SCORE",W/2,H-24,8f,muted,true)
  }
  private fun drawHeroMatches(c:Canvas,cx:Float,cy:Float) {
   val coords=listOf(-50f to -8f,-24f to -27f,3f to -7f,29f to -28f,52f to -8f)
