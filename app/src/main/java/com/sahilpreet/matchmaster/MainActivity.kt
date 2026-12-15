@@ -36,7 +36,7 @@ private class GameView(ctx:Context):View(ctx) {
  private var hintVisible=false
  private var started=0L
  private var elapsed=0L
- private var puzzle=generate(level)
+ private lateinit var puzzle:Puzzle
  private val tone=ToneGenerator(AudioManager.STREAM_MUSIC,42)
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val navy=Color.rgb(35,43,76)
@@ -64,7 +64,7 @@ private class GameView(ctx:Context):View(ctx) {
  private var homeRect=RectF();private var pauseRect=RectF();private var soundRect=RectF()
  private var hintRect=RectF();private var resetRect=RectF();private var nextRect=RectF()
  private var playRect=RectF();private var mapRect=RectF();private var settingsRect=RectF()
- init { current=puzzle.start.copyOf(); started=SystemClock.elapsedRealtime() }
+ init { puzzle=generate(level); current=puzzle.start.copyOf(); started=SystemClock.elapsedRealtime() }
  private fun generate(n:Int):Puzzle {
   val all=mutableListOf<Pair<IntArray,String>>()
   for(a in 0..9) for(b in 0..9) {
