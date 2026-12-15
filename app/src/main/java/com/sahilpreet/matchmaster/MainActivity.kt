@@ -139,7 +139,7 @@ private class GameView(ctx:Context):View(ctx) {
  }
  private fun beep(ok:Boolean){if(soundOn)tone.startTone(if(ok)ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,100)}
  private fun time(ms:Long):String {val s=(ms/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
- private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,b:Boolean){paint.color=color;paint.textSize=size;paint.typeface=if(b)Paint.Typeface.DEFAULT_BOLD else Paint.Typeface.DEFAULT;paint.textAlign=Paint.Align.LEFT;c.drawText(s,x,y,paint)}
+ private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,b:Boolean){paint.color=color;paint.textSize=size;paint.typeface=if(b)android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT;paint.textAlign=Paint.Align.LEFT;c.drawText(s,x,y,paint)}
  private fun center(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,b:Boolean){paint.color=color;paint.textSize=size;paint.typeface=if(b)Paint.Typeface.DEFAULT_BOLD else Paint.Typeface.DEFAULT;paint.textAlign=Paint.Align.CENTER;c.drawText(s,x,y,paint)}
  private fun round(c:Canvas,r:RectF,color:Int,rad:Float){paint.color=color;paint.style=Paint.Style.FILL;c.drawRoundRect(r,rad,rad,paint)}
  private fun btn(c:Canvas,r:RectF,s:String,color:Int,tc:Int=white){round(c,r,color,16f);center(c,s,r.centerX(),r.centerY()+5,14f,tc,true)}
