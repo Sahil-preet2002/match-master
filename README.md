@@ -1,40 +1,22 @@
 # Match Master
 
-An offline matchstick number puzzle prototype made with **Rust + Macroquad**.
+A lightweight offline Android matchstick puzzle game built with native Kotlin and Android Views.
 
-## Current prototype
+## Features
+- Native Android app; no Rust, Macroquad, network access, or runtime permissions.
+- Matchstick-style seven-segment number puzzle.
+- Tap an occupied matchstick, then tap an empty segment to move it.
+- Move counter and reset button.
+- Launcher icon included.
 
-- Android-friendly 2D game loop.
-- Matchstick digits rendered from seven-segment layouts.
-- Drag one stick from an occupied segment to an empty segment.
-- Level 1 starts at **369**; the intended one-move solution is **965**.
-- Reset button and move counter.
-- No network permission or online service required.
-
-## Run on desktop
-
-Install Rust, then:
+## Build
+Open this project in Android Studio or run:
 
 ```bash
-cargo run
+gradle assembleDebug
 ```
 
-## Build for Android
+APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-Install the Android SDK/NDK and Rust Android target for your device architecture. Install `cargo-apk`:
-
-```bash
-cargo install cargo-apk
-rustup target add aarch64-linux-android
-cargo apk build --release
-```
-
-Depending on your Android SDK/NDK setup, configure the NDK toolchain and SDK paths before building. The APK output is produced by cargo-apk under the Cargo target directory.
-
-## Controls
-
-Touch/click a matchstick, then touch/click an empty segment in any digit. Use **RESET** to restart.
-
-## License
-
-MIT
+## Package
+`com.sahilpreet.matchmaster`
